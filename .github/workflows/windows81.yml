@@ -1,0 +1,64 @@
+name: Windows 8.1 build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TARGET: x86_64-win7-windows-msvc
+  TOOLCHAIN: nightly-2026-11-01
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      # The win7 target (which also covers 8.1) has no prebuilt std, so build it from source.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.TOOLCHAIN }}
+          components: rust-src
+
+      - uses: Swatinem/rust-cache@v2.9.3
+
+      - name: Build
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+        run: cargo +${{ env.TOOLCHAIN }} build -Zbuild-std=std,panic_abort --release --locked -p phoenix-app --bin discord-phoenix --target ${{ env.TARGET }}
+
+      - name: Collect the exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/$env:TARGET/release/discord-phoenix.exe, LICENSE-MIT, LICENSE-APACHE dist/
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: discord-phoenix-windows81
+          path: dist/*
+
+      # Runs after the upload, so you still get the exe if this fails.
+      - name: Check for imports that Windows 8.1 does not have
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1).FullName
+          $imports = & $dumpbin /imports dist/discord-phoenix.exe
+          $imports | Set-Content imports.txt
+          $banned = 'GetDpiForWindow|GetDpiForSystem|GetSystemMetricsForDpi|AdjustWindowRectExForDpi|SystemParametersInfoForDpi|SetProcessDpiAwarenessContext|SetThreadDpiAwarenessContext|EnableNonClientDpiScaling|SetThreadDescription|GetThreadDescription|GetTempPath2W|CreatePseudoConsole|CreateDirect3D11DeviceFromDXGIDevice|DCompositionWaitForCompositorClock'
+          $hits = $imports | Select-String -Pattern "\b($banned)\b"
+          if ($hits) { $hits; throw "The exe imports functions that are missing on Windows 8.1." }
+          "No known Windows 10-only imports found."
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: import-table
+          path: imports.txt
+          if-no-files-found: ignore
