@@ -30,7 +30,7 @@ jobs:
         env:
           RUSTFLAGS: -C target-feature=+crt-static
           CMAKE_POLICY_VERSION_MINIMUM: "3.5"
-                run: cargo +${{ env.RUST_NIGHTLY }} build "-Zbuild-std=std,panic_abort" --release --locked -p phoenix-app --bin discord-phoenix --target ${{ env.TARGET }}
+        run: cargo +${{ env.RUST_NIGHTLY }} build "-Zbuild-std=std,panic_abort" --release --locked -p phoenix-app --bin discord-phoenix --target ${{ env.TARGET }}
 
       - name: Collect the exe
         shell: pwsh
