@@ -9,7 +9,7 @@ permissions:
 
 env:
   TARGET: x86_64-win7-windows-msvc
-  TOOLCHAIN: nightly-2026-11-01
+  RUST_NIGHTLY: nightly-2026-11-01
 
 jobs:
   build:
@@ -21,7 +21,7 @@ jobs:
       # The win7 target (which also covers 8.1) has no prebuilt std, so build it from source.
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: ${{ env.TOOLCHAIN }}
+          toolchain: ${{ env.RUST_NIGHTLY }}
           components: rust-src
 
       - uses: Swatinem/rust-cache@v2.9.3
@@ -30,7 +30,7 @@ jobs:
         env:
           RUSTFLAGS: -C target-feature=+crt-static
           CMAKE_POLICY_VERSION_MINIMUM: "3.5"
-        run: cargo +${{ env.TOOLCHAIN }} build -Zbuild-std=std,panic_abort --release --locked -p phoenix-app --bin discord-phoenix --target ${{ env.TARGET }}
+        run: cargo +${{ env.RUST_NIGHTLY }} build -Zbuild-std=std,panic_abort --release --locked -p phoenix-app --bin discord-phoenix --target ${{ env.TARGET }}
 
       - name: Collect the exe
         shell: pwsh
